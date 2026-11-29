@@ -3,9 +3,11 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
+
 #include "mensajes.h"
 
-// Datos de cada usuario registrado junto con su propia lista de mensajes
+// Datos de cada usuario registrado junto con su propia lista enlazada de mensajes
 struct Usuario {
   std::string id_usuario;
   std::string nombre_alias;
@@ -13,22 +15,11 @@ struct Usuario {
   std::unique_ptr<Nodo> historial;
 };
 
-// Nodo usado dentro de cada cubeta de la tabla hash para manejar colisiones
-struct NodoUsuario {
-  Usuario usuario;
-  std::unique_ptr<NodoUsuario> siguiente;
-};
-
-// Tabla hash manual para administrar a los usuarios del chat
+// Clase que administra los usuarios utilizando std::unordered_map de la STL
 class TablaHashUsuarios {
  public:
-  static const int kCapacidadTabla = 11;
-
   TablaHashUsuarios();
   ~TablaHashUsuarios();
-
-  // Calcula en que posicion (cubeta) de la tabla va cada ID
-  int CalcularHash(const std::string& clave) const;
 
   // Operaciones principales sobre los usuarios
   bool RegistrarUsuario(const std::string& id, const std::string& nombre,
@@ -44,7 +35,8 @@ class TablaHashUsuarios {
   void ListarUsuarios() const;
 
  private:
-  std::unique_ptr<NodoUsuario> tabla_[kCapacidadTabla];
+  // Mapa hash que asocia la clave unica (ID) con los datos del Usuario
+  std::unordered_map<std::string, Usuario> tabla_;
 };
 
 #endif  // GESTION_USUARIOS_H_

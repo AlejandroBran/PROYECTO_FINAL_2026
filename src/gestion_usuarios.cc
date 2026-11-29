@@ -5,58 +5,39 @@
 #include <string>
 #include <utility>
 
-// Deja todas las cubetas de la tabla hash vacias al iniciar
-TablaHashUsuarios::TablaHashUsuarios() {
-  for (int i = 0; i < kCapacidadTabla; ++i) {
-    tabla_[i] = nullptr;
-  }
-}
+// Constructor por defecto
+TablaHashUsuarios::TablaHashUsuarios() = default;
 
-// Libera la memoria de todos los usuarios y sus mensajes al cerrar el programa
+// Libera iterativamente la lista enlazada de mensajes de cada usuario al cerrar
 TablaHashUsuarios::~TablaHashUsuarios() {
-  for (int i = 0; i < kCapacidadTabla; ++i) {
-    while (tabla_[i]) {
-      LimpiarLista(tabla_[i]->usuario.historial);
-      tabla_[i] = std::move(tabla_[i]->siguiente);
-    }
+  for (auto& par : tabla_) {
+    LimpiarLista(par.second.historial);
   }
+  tabla_.clear();
 }
 
-// Convierte el ID de texto en un indice valido dentro del arreglo de la tabla
-int TablaHashUsuarios::CalcularHash(const std::string& clave) const {
-  unsigned long hash = 5381;
-  for (char c : clave) {
-    hash = ((hash << 5) + hash) + static_cast<unsigned char>(c);
-  }
-  return static_cast<int>(hash % kCapacidadTabla);
-}
-
-// Guarda un nuevo usuario en la tabla si su ID no esta repetido
+// Guarda un nuevo usuario en el unordered_map si su ID no esta repetido
 bool TablaHashUsuarios::RegistrarUsuario(const std::string& id,
-                                          const std::string& nombre,
-                                          int codigo_num) {
+                                         const std::string& nombre,
+                                         int codigo_num) {
   if (id.empty() || ExisteUsuario(id)) {
     return false;
   }
 
-  int indice = CalcularHash(id);
+  Usuario nuevo_usuario;
+  nuevo_usuario.id_usuario = id;
+  nuevo_usuario.nombre_alias = nombre;
+  nuevo_usuario.codigo_numerico = codigo_num;
+  nuevo_usuario.historial = nullptr;
 
-  auto nuevo_nodo = std::make_unique<NodoUsuario>();
-  nuevo_nodo->usuario.id_usuario = id;
-  nuevo_nodo->usuario.nombre_alias = nombre;
-  nuevo_nodo->usuario.codigo_numerico = codigo_num;
-  nuevo_nodo->usuario.historial = nullptr;
-
-  // Inserta el usuario al principio de la cubeta correspondiente
-  nuevo_nodo->siguiente = std::move(tabla_[indice]);
-  tabla_[indice] = std::move(nuevo_nodo);
-
+  // Inserta el par clave-valor moviendo el unique_ptr del historial
+  tabla_.emplace(id, std::move(nuevo_usuario));
   return true;
 }
 
-// Cambia el alias de un usuario que ya esta registrado
+// Cambia el alias de un usuario existente
 bool TablaHashUsuarios::ActualizarUsuario(const std::string& id,
-                                           const std::string& nuevo_alias) {
+                                          const std::string& nuevo_alias) {
   if (id.empty() || nuevo_alias.empty()) {
     return false;
   }
@@ -70,75 +51,40 @@ bool TablaHashUsuarios::ActualizarUsuario(const std::string& id,
   return true;
 }
 
-// Busca un usuario por su ID y devuelve su direccion en memoria
+// Busca un usuario en tiempo constante promedio O(1) usando find()
 Usuario* TablaHashUsuarios::BuscarUsuario(const std::string& id) {
   if (id.empty()) return nullptr;
 
-  int indice = CalcularHash(id);
-  NodoUsuario* actual = tabla_[indice].get();
-
-  // Recorre la lista de esa cubeta hasta encontrar el ID exacto
-  while (actual != nullptr) {
-    if (actual->usuario.id_usuario == id) {
-      return &(actual->usuario);
-    }
-    actual = actual->siguiente.get();
+  auto it = tabla_.find(id);
+  if (it != tabla_.end()) {
+    return &(it->second);
   }
-
   return nullptr;
 }
 
-// Comprueba si un ID ya esta guardado en la tabla
+// Comprueba si un ID existe en el mapa usando count()
 bool TablaHashUsuarios::ExisteUsuario(const std::string& id) const {
   if (id.empty()) return false;
-
-  int indice = CalcularHash(id);
-  const NodoUsuario* actual = tabla_[indice].get();
-
-  while (actual != nullptr) {
-    if (actual->usuario.id_usuario == id) {
-      return true;
-    }
-    actual = actual->siguiente.get();
-  }
-
-  return false;
+  return tabla_.count(id) > 0;
 }
 
-// Borra un usuario de la tabla junto con todos sus mensajes
+// Borra un usuario y limpia su historial de mensajes usando erase()
 bool TablaHashUsuarios::EliminarUsuario(const std::string& id) {
   if (id.empty()) return false;
 
-  int indice = CalcularHash(id);
-
-  if (!tabla_[indice]) {
+  auto it = tabla_.find(id);
+  if (it == tabla_.end()) {
     return false;
   }
 
-  // Si el usuario es el primero de la cubeta
-  if (tabla_[indice]->usuario.id_usuario == id) {
-    LimpiarLista(tabla_[indice]->usuario.historial);
-    tabla_[indice] = std::move(tabla_[indice]->siguiente);
-    return true;
-  }
-
-  // Si el usuario esta mas adelante en la lista de esa cubeta
-  NodoUsuario* actual = tabla_[indice].get();
-  while (actual->siguiente) {
-    if (actual->siguiente->usuario.id_usuario == id) {
-      LimpiarLista(actual->siguiente->usuario.historial);
-      actual->siguiente = std::move(actual->siguiente->siguiente);
-      return true;
-    }
-    actual = actual->siguiente.get();
-  }
-
-  return false;
+  LimpiarLista(it->second.historial);
+  tabla_.erase(it);
+  return true;
 }
 
-// Crea un mensaje y lo guarda en el historial propio del usuario
+// Crea un mensaje y lo guarda en la lista enlazada del usuario
 bool TablaHashUsuarios::EnviarMensajeUsuario(const std::string& id,
-                                              const std::string& texto) {
+                                             const std::string& texto) {
   Usuario* usr = BuscarUsuario(id);
   if (usr == nullptr) {
     return false;
@@ -149,7 +95,7 @@ bool TablaHashUsuarios::EnviarMensajeUsuario(const std::string& id,
   return true;
 }
 
-// Muestra todos los mensajes que ha enviado un usuario especifico
+// Muestra todos los mensajes enviados por un usuario especifico
 void TablaHashUsuarios::MostrarHistorialUsuario(const std::string& id) {
   Usuario* usr = BuscarUsuario(id);
   if (usr == nullptr) {
@@ -164,25 +110,21 @@ void TablaHashUsuarios::MostrarHistorialUsuario(const std::string& id) {
   RecorrerLista(usr->historial.get());
 }
 
-// Muestra todos los usuarios guardados indicando en que cubeta estan
+// Recorre el unordered_map mostrando los datos y la cubeta asignada por la STL
 void TablaHashUsuarios::ListarUsuarios() const {
   std::cout << "\n=============================================\n";
   std::cout << "       LISTA DE USUARIOS REGISTRADOS         \n";
   std::cout << "=============================================\n";
 
-  bool hay_usuarios = false;
-  for (int i = 0; i < kCapacidadTabla; ++i) {
-    const NodoUsuario* actual = tabla_[i].get();
-    while (actual != nullptr) {
-      hay_usuarios = true;
-      std::cout << " - Cubeta [" << i << "] -> ID: " << actual->usuario.id_usuario
-                << " | Alias: " << actual->usuario.nombre_alias
-                << " | Codigo: " << actual->usuario.codigo_numerico << "\n";
-      actual = actual->siguiente.get();
-    }
+  if (tabla_.empty()) {
+    std::cout << "   (No hay usuarios registrados en la tabla hash)\n";
+    return;
   }
 
-  if (!hay_usuarios) {
-    std::cout << "   (No hay usuarios registrados en la tabla hash)\n";
+  for (const auto& par : tabla_) {
+    std::size_t cubeta = tabla_.bucket(par.first);
+    std::cout << " - Cubeta [" << cubeta << "] -> ID: " << par.second.id_usuario
+              << " | Alias: " << par.second.nombre_alias
+              << " | Codigo: " << par.second.codigo_numerico << "\n";
   }
 }

@@ -8,9 +8,16 @@
 #include <utility>
 
 // Crea un nuevo nodo de mensaje y le agrega la fecha y hora actual
-std::unique_ptr<Nodo> CrearMensaje(int id_emisor, const std::string& texto) {
+std::unique_ptr<Nodo> CrearMensaje(int id_emisor,
+                                   const std::string &alias_emisor,
+                                   int id_receptor,
+                                   const std::string &alias_receptor,
+                                   const std::string &texto) {
   auto nuevo_nodo = std::make_unique<Nodo>();
   nuevo_nodo->dato.id_emisor = id_emisor;
+  nuevo_nodo->dato.alias_emisor = alias_emisor;
+  nuevo_nodo->dato.id_receptor = id_receptor;
+  nuevo_nodo->dato.alias_receptor = alias_receptor;
   nuevo_nodo->dato.texto = texto;
 
   // Obtiene la hora del reloj de la computadora
@@ -56,7 +63,7 @@ void AlmacenarEnLista(std::unique_ptr<Nodo>& cabeza,
   }
 }
 
-// Recorre la lista desde el inicio y muestra cada mensaje en pantalla
+// Recorre la lista desde el inicio y muestra cada mensaje con el emisor y receptor
 void RecorrerLista(const Nodo* cabeza) {
   if (cabeza == nullptr) {
     std::cout << "   (No hay mensajes registrados en esta conversacion)\n";
@@ -66,9 +73,12 @@ void RecorrerLista(const Nodo* cabeza) {
   const Nodo* actual = cabeza;
   int contador = 1;
   while (actual != nullptr) {
-    std::cout << "   [" << contador << "] Usuario ID "
-              << actual->dato.id_emisor << ": \"" << actual->dato.texto << "\"\n"
-              << "       Enviado: " << actual->dato.fecha_hora << "\n";
+    std::cout << "   [" << contador << "] De: " << actual->dato.alias_emisor
+              << " (Cod. " << actual->dato.id_emisor << ")"
+              << " -> Para: " << actual->dato.alias_receptor
+              << " (Cod. " << actual->dato.id_receptor << ")\n"
+              << "      Mensaje: " << actual->dato.texto << "\n"
+              << "      Fecha y hora: " << actual->dato.fecha_hora << "\n";
     actual = actual->siguiente.get();
     contador++;
   }

@@ -9,18 +9,22 @@
 TablaHashUsuarios::TablaHashUsuarios() = default;
 
 // Libera iterativamente la lista enlazada de mensajes de cada usuario al cerrar
-TablaHashUsuarios::~TablaHashUsuarios() {
-  for (auto& par : tabla_) {
+TablaHashUsuarios::~TablaHashUsuarios()
+{
+  for (auto &par : tabla_)
+  {
     LimpiarLista(par.second.historial);
   }
   tabla_.clear();
 }
 
 // Guarda un nuevo usuario en el unordered_map si su ID no esta repetido
-bool TablaHashUsuarios::RegistrarUsuario(const std::string& id,
-                                         const std::string& nombre,
-                                         int codigo_num) {
-  if (id.empty() || ExisteUsuario(id)) {
+bool TablaHashUsuarios::RegistrarUsuario(const std::string &id,
+                                         const std::string &nombre,
+                                         int codigo_num)
+{
+  if (id.empty() || ExisteUsuario(id))
+  {
     return false;
   }
 
@@ -36,14 +40,17 @@ bool TablaHashUsuarios::RegistrarUsuario(const std::string& id,
 }
 
 // Cambia el alias de un usuario existente
-bool TablaHashUsuarios::ActualizarUsuario(const std::string& id,
-                                          const std::string& nuevo_alias) {
-  if (id.empty() || nuevo_alias.empty()) {
+bool TablaHashUsuarios::ActualizarUsuario(const std::string &id,
+                                          const std::string &nuevo_alias)
+{
+  if (id.empty() || nuevo_alias.empty())
+  {
     return false;
   }
 
-  Usuario* usr = BuscarUsuario(id);
-  if (usr == nullptr) {
+  Usuario *usr = BuscarUsuario(id);
+  if (usr == nullptr)
+  {
     return false;
   }
 
@@ -52,28 +59,36 @@ bool TablaHashUsuarios::ActualizarUsuario(const std::string& id,
 }
 
 // Busca un usuario en tiempo constante promedio O(1) usando find()
-Usuario* TablaHashUsuarios::BuscarUsuario(const std::string& id) {
-  if (id.empty()) return nullptr;
+Usuario *TablaHashUsuarios::BuscarUsuario(const std::string &id)
+{
+  if (id.empty())
+    return nullptr;
 
   auto it = tabla_.find(id);
-  if (it != tabla_.end()) {
+  if (it != tabla_.end())
+  {
     return &(it->second);
   }
   return nullptr;
 }
 
 // Comprueba si un ID existe en el mapa usando count()
-bool TablaHashUsuarios::ExisteUsuario(const std::string& id) const {
-  if (id.empty()) return false;
+bool TablaHashUsuarios::ExisteUsuario(const std::string &id) const
+{
+  if (id.empty())
+    return false;
   return tabla_.count(id) > 0;
 }
 
 // Borra un usuario y limpia su historial de mensajes usando erase()
-bool TablaHashUsuarios::EliminarUsuario(const std::string& id) {
-  if (id.empty()) return false;
+bool TablaHashUsuarios::EliminarUsuario(const std::string &id)
+{
+  if (id.empty())
+    return false;
 
   auto it = tabla_.find(id);
-  if (it == tabla_.end()) {
+  if (it == tabla_.end())
+  {
     return false;
   }
 
@@ -82,23 +97,42 @@ bool TablaHashUsuarios::EliminarUsuario(const std::string& id) {
   return true;
 }
 
-// Crea un mensaje y lo guarda en la lista enlazada del usuario
-bool TablaHashUsuarios::EnviarMensajeUsuario(const std::string& id,
-                                             const std::string& texto) {
-  Usuario* usr = BuscarUsuario(id);
-  if (usr == nullptr) {
+// Asocia el mensaje en la conversacion del usuario emisor y lo almacena en su lista enlazada el receptor
+bool TablaHashUsuarios::EnviarMensajeUsuario(const std::string &id_emisor,
+                                             const std::string &id_receptor,
+                                             const std::string &texto)
+{
+  Usuario *emisor = BuscarUsuario(id_emisor);
+  Usuario *receptor = BuscarUsuario(id_receptor);
+
+  if (emisor == nullptr || receptor == nullptr)
+  {
     return false;
   }
 
-  auto nuevo_msg = CrearMensaje(usr->codigo_numerico, texto);
-  AlmacenarEnLista(usr->historial, std::move(nuevo_msg));
+  // Guarda el mensaje en el historial del emisor
+  auto msg_emisor = CrearMensaje(emisor->codigo_numerico, emisor->nombre_alias,
+                                 receptor->codigo_numerico,
+                                 receptor->nombre_alias, texto);
+  AlmacenarEnLista(emisor->historial, std::move(msg_emisor));
+
+  // Si emisor y receptor son diferentes, guarda el mensaje en el historial del receptor
+  if (id_emisor != id_receptor)
+  {
+    auto msg_receptor = CrearMensaje(emisor->codigo_numerico, emisor->nombre_alias,
+                                     receptor->codigo_numerico,
+                                     receptor->nombre_alias, texto);
+    AlmacenarEnLista(receptor->historial, std::move(msg_receptor));
+  }
   return true;
 }
 
 // Muestra todos los mensajes enviados por un usuario especifico
-void TablaHashUsuarios::MostrarHistorialUsuario(const std::string& id) {
-  Usuario* usr = BuscarUsuario(id);
-  if (usr == nullptr) {
+void TablaHashUsuarios::MostrarHistorialUsuario(const std::string &id)
+{
+  Usuario *usr = BuscarUsuario(id);
+  if (usr == nullptr)
+  {
     std::cout << "\n[!] Usuario \"" << id << "\" no encontrado en el sistema.\n";
     return;
   }
@@ -111,17 +145,20 @@ void TablaHashUsuarios::MostrarHistorialUsuario(const std::string& id) {
 }
 
 // Recorre el unordered_map mostrando los datos y la cubeta asignada por la STL
-void TablaHashUsuarios::ListarUsuarios() const {
+void TablaHashUsuarios::ListarUsuarios() const
+{
   std::cout << "\n=============================================\n";
   std::cout << "       LISTA DE USUARIOS REGISTRADOS         \n";
   std::cout << "=============================================\n";
 
-  if (tabla_.empty()) {
+  if (tabla_.empty())
+  {
     std::cout << "   (No hay usuarios registrados en la tabla hash)\n";
     return;
   }
 
-  for (const auto& par : tabla_) {
+  for (const auto &par : tabla_)
+  {
     std::size_t cubeta = tabla_.bucket(par.first);
     std::cout << " - Cubeta [" << cubeta << "] -> ID: " << par.second.id_usuario
               << " | Alias: " << par.second.nombre_alias
